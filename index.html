@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BoloFasal — Voice-First Crop Advisor</title>
+<meta name="description" content="BoloFasal: bolkar poochhein, fasal ki salah sunein. Voice-first crop advisor for small farmers — Hindi/Hinglish, no typing, no English needed.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">🌾</span>
+    <div>
+      <h1>BoloFasal</h1>
+      <p class="tagline">Bolkar poochhein, salah sunein</p>
+    </div>
+  </div>
+  <span class="badge">Round 2 Prototype</span>
+</header>
+
+<main>
+  <!-- HERO / MIC -->
+  <section class="hero" aria-label="Voice advisor">
+    <p class="hero-line">Apni fasal ki samasya <strong>bolkar</strong> batayein —<br>jawab bhi <strong>bolkar</strong> milega.</p>
+    <p class="hero-sub">No typing. No English. Bas bolna hai.</p>
+
+    <button id="micBtn" class="mic" type="button" aria-label="Bolein — mic chalu karein">
+      <span class="mic-icon" aria-hidden="true">🎙️</span>
+      <span class="mic-label" id="micLabel">Bolein — Mic dabayein</span>
+    </button>
+    <p class="mic-hint" id="micHint">Jaise: “Meri gehun ki fasal mein patte peele pad rahe hain”</p>
+    <p class="listen" id="listenStatus" role="status" aria-live="polite"></p>
+
+    <div class="transcript" id="transcriptBox" hidden>
+      <span class="transcript-label">Aapne kaha:</span>
+      <span id="transcriptText"></span>
+    </div>
+
+    <div class="type-row">
+      <input id="textInput" type="text" placeholder="Ya yahan likhein — gehun, peele patte…" aria-label="Apni samasya likhein">
+      <button id="textBtn" class="btn" type="button">Salah lein</button>
+    </div>
+  </section>
+
+  <!-- QUICK CHIPS -->
+  <section class="chips" aria-label="Quick options">
+    <h2>Fasal chunein</h2>
+    <div class="chip-row" id="cropChips">
+      <button type="button" class="chip" data-crop="gehun">🌾 Gehun</button>
+      <button type="button" class="chip" data-crop="dhaan">🌱 Dhaan</button>
+      <button type="button" class="chip" data-crop="tamatar">🍅 Tamatar</button>
+      <button type="button" class="chip" data-crop="aalu">🥔 Aalu</button>
+      <button type="button" class="chip" data-crop="pyaaz">🧅 Pyaaz</button>
+      <button type="button" class="chip" data-crop="sabzi">🥬 Sabzi</button>
+    </div>
+    <h2>Samasya chunein</h2>
+    <div class="chip-row" id="symptomChips">
+      <button type="button" class="chip" data-symptom="yellowLeaves">🍂 Peele patte</button>
+      <button type="button" class="chip" data-symptom="drySoil">🏜️ Sookhi mitti</button>
+      <button type="button" class="chip" data-symptom="pests">🐛 Keede</button>
+      <button type="button" class="chip" data-symptom="spots">🔴 Patton par daag</button>
+      <button type="button" class="chip" data-symptom="wilting">🥀 Murjhana</button>
+      <button type="button" class="chip" data-symptom="waterlogging">💧 Paani khada</button>
+      <button type="button" class="chip" data-symptom="leafCurl">🍃 Patte sikudna</button>
+      <button type="button" class="chip" data-symptom="whitePowder">⚪ Safed powder</button>
+      <button type="button" class="chip" data-symptom="fruitRot">🍎 Phal sadna</button>
+    </div>
+    <button id="chipAskBtn" class="btn btn-primary" type="button">Chuni hui fasal ki salah lein</button>
+  </section>
+
+  <!-- SENSOR -->
+  <section class="sensor" aria-label="Soil sensor">
+    <div class="sensor-head">
+      <h2>🌱 Khet ka sensor</h2>
+      <span class="demo-tag">Demo feed — simulated ESP32</span>
+    </div>
+    <div class="sensor-grid">
+      <div class="sensor-card">
+        <span class="sensor-value"><span id="moistureValue">28</span><span class="unit">%</span></span>
+        <span class="sensor-name">Mitti ki nami (soil moisture)</span>
+        <div class="meter"><div class="meter-fill" id="moistureMeter" style="width:28%"></div></div>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-value"><span id="tempValue">31</span><span class="unit">°C</span></span>
+        <span class="sensor-name">Hawa ka tapman (demo)</span>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-value"><span id="humidityValue">62</span><span class="unit">%</span></span>
+        <span class="sensor-name">Hawa ki nami (humidity, demo)</span>
+        <div class="meter"><div class="meter-fill" id="humidityMeter" style="width:62%"></div></div>
+      </div>
+    </div>
+    <p class="sensor-note">Sensor har kuch second mein naya reading deta hai. Demo ke liye nami khud bhi set kar sakte hain:</p>
+    <label class="slider-row">
+      <span>Nami set karein:</span>
+      <input id="moistureSlider" type="range" min="10" max="60" value="28" step="1">
+      <span id="moistureSliderValue">28%</span>
+    </label>
+    <p class="sensor-updated" id="sensorUpdated">Updated: abhi</p>
+  </section>
+
+  <!-- ADVICE -->
+  <section class="advice" id="adviceSection" aria-live="polite" hidden>
+    <h2>💬 BoloFasal ki salah</h2>
+    <p class="advice-reply" id="adviceReply"></p>
+    <div class="advice-grid">
+      <div class="advice-card">
+        <span class="advice-label">💧 Sinchai</span>
+        <strong id="adviceIrrigation">—</strong>
+        <p id="adviceIrrigationDetail"></p>
+      </div>
+      <div class="advice-card">
+        <span class="advice-label">🌿 Khaad</span>
+        <p id="adviceFertilizer">—</p>
+      </div>
+      <div class="advice-card">
+        <span class="advice-label">🐛 Keede / Bimari ka khatra</span>
+        <strong id="adviceRisk">—</strong>
+        <p id="adviceRiskDetail"></p>
+      </div>
+    </div>
+    <p class="next-step"><strong>Agla kadam:</strong> <span id="adviceNext"></span></p>
+    <div class="advice-actions">
+      <button id="replayBtn" class="btn" type="button">🔊 Dobara suniye</button>
+      <button id="stopBtn" class="btn" type="button">⏹️ Rokein</button>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section class="history" id="historySection" hidden>
+    <h2>📜 Aaj ke sawaal</h2>
+    <ul id="historyList"></ul>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="how">
+    <h2>Kaise kaam karta hai?</h2>
+    <ol class="steps">
+      <li><strong>1. Bolo</strong> — Mic dabayein aur apni fasal ki samasya Hindi ya Hinglish mein bolein.</li>
+      <li><strong>2. Samjho</strong> — BoloFasal fasal aur samasya pehchanta hai aur khet ke sensor se mitti ki nami, hawa ka tapman aur hawa ki nami padhta hai.</li>
+      <li><strong>3. Salah suno</strong> — Sinchai, khaad aur keede/bimari par chhoti, saaf salah — 30 second se kam mein, ek agle kadam ke saath.</li>
+    </ol>
+    <p class="works-note">Production mein salah AgriSense-AI ke Flask <code>/predict</code> API se aayegi — 10 Random Forest models (fasal, upaj, bimari, sinchai, khaad aur zyada). Is prototype mein sinchai ki salah AgriSense-AI ke data par retrained chhote decision-tree model se aati hai (gehun aur dhaan ke liye; 85% holdout accuracy) — khaad aur keede/bimari ki salah transparent rules se aati hai, taaki bina server aur bina secret keys ke bhi end-to-end flow dikhaya ja sake. Engine ko API se jodne ke liye <code>window.BOLOFASAL_API_URL</code> set karein — UI wahi rahega.</p>
+  </section>
+
+  <footer class="foot">
+    <p><strong>BoloFasal</strong> — Wispr Flow Hackathon, Round 2 · Solo entry · Built by Shruti Yadav (IIIT Kota) on top of AgriSense-AI.</p>
+    <p class="foot-small">Prototype demo — sinchai ki salah retrained model se (gehun, dhaan), baaki salah demo niyam par based hai; khet ki jaanch ka vikalp nahi. Koi data browser se bahar nahi jata. Koi secret key nahi chahiye.</p>
+  </footer>
+</main>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
