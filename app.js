@@ -9,6 +9,16 @@
 (function () {
   'use strict';
   var E = window.BoloFasalEngine;
+  var I18n = window.BoloFasalI18n;
+
+  // ------------------------------------------------------------ language
+  // 'hi' (Hinglish, default) or 'en' (English). Persists in localStorage.
+  var lang = 'hi';
+  try { lang = (window.localStorage && localStorage.getItem(I18n.STORAGE_KEY)) || 'hi'; } catch (e) { lang = 'hi'; }
+  if (lang !== 'en') lang = 'hi';
+  function S(key) { return I18n.strings(lang)[key]; }
+  var lastInput = null;   // last advice input, so a language switch can re-render advice
+  var lastQuestion = '';
 
   // ------------------------------------------------------------ state
   var moisture = 28;            // demo sensor reading (%)
@@ -34,9 +44,43 @@
   }
   function timeAgo(ts) {
     var s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-    if (s < 5) return 'abhi';
-    if (s < 60) return s + ' second pehle';
-    return Math.floor(s / 60) + ' minute pehle';
+    if (s < 5) return S('justNow');
+    if (s < 60) return s + S('secondsAgo');
+    return Math.floor(s / 60) + S('minutesAgo');
+  }
+
+  // Apply the current language to every static string on the page, the
+  // chip labels, the mic/sensor labels and the document language. Called
+  // on load and on every toggle. Re-renders shown advice in the new
+  // language from the stored input (no new sensor reading needed).
+  function applyLang() {
+    document.documentElement.lang = S('htmlLang');
+    $('langBtn').textContent = S('langName');
+    var els = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = S(els[i].getAttribute('data-i18n'));
+    var htmlEls = document.querySelectorAll('[data-i18n-html]');
+    for (var j = 0; j < htmlEls.length; j++) htmlEls[j].innerHTML = S(htmlEls[j].getAttribute('data-i18n-html'));
+    var phEls = document.querySelectorAll('[data-i18n-ph]');
+    for (var k = 0; k < phEls.length; k++) phEls[k].setAttribute('placeholder', S(phEls[k].getAttribute('data-i18n-ph')));
+    $('micBtn').setAttribute('aria-label', S('micAria'));
+    $('textInput').setAttribute('aria-label', S('textAria'));
+    syncChips();
+    if (!listening) $('micLabel').textContent = S('micLabel');
+    if (!speechSupported()) $('micHint').textContent = S('micHintNoVoice');
+    else $('micHint').textContent = S('micHint');
+    renderSensor();
+    if (lastInput) {
+      var result = E.advise(lastInput, lang);
+      lastResult = result;
+      renderAdvice(result);
+    }
+  }
+
+  function toggleLang() {
+    lang = (lang === 'en') ? 'hi' : 'en';
+    try { if (window.localStorage) localStorage.setItem(I18n.STORAGE_KEY, lang); } catch (e) {}
+    stopSpeaking();
+    applyLang();
   }
 
   // ------------------------------------------------------------ speech
@@ -46,11 +90,13 @@
     try {
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN';
+      var target = S('speechLang');   // 'hi-IN' or 'en-IN'
+      u.lang = target;
       u.rate = 0.95;
       var voices = window.speechSynthesis.getVoices() || [];
+      var prefix = target.slice(0, 2).toLowerCase();
       for (var i = 0; i < voices.length; i++) {
-        if (voices[i].lang && voices[i].lang.toLowerCase().indexOf('hi') === 0) { u.voice = voices[i]; break; }
+        if (voices[i].lang && voices[i].lang.toLowerCase().indexOf(prefix) === 0) { u.voice = voices[i]; break; }
       }
       window.speechSynthesis.speak(u);
     } catch (err) { /* speech is best-effort */ }
@@ -70,19 +116,19 @@
     listening = on;
     var btn = $('micBtn');
     btn.classList.toggle('listening', on);
-    $('micLabel').textContent = on ? 'Sun raha hoon…' : 'Bolein — Mic dabayein';
-    $('listenStatus').textContent = on ? '● Sun raha hoon — bolein…' : '';
+    $('micLabel').textContent = on ? S('listening') : S('micLabel');
+    $('listenStatus').textContent = on ? S('listenStatusListening') : S('listenStatusIdle');
   }
 
   function startListening() {
     if (!speechSupported()) {
-      $('listenStatus').textContent = 'Is browser mein voice input nahi hai — neeche likhkar ya chip dabakar poochhein.';
+      $('listenStatus').textContent = S('noVoice');
       return;
     }
     if (listening) { stopListening(); return; }
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     recognition = new SR();
-    recognition.lang = 'hi-IN';
+    recognition.lang = S('speechLang');
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     var finalText = '';
@@ -97,11 +143,11 @@
     recognition.onerror = function (ev) {
       setListening(false);
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        $('listenStatus').textContent = 'Mic ki permission nahi mili — browser settings mein mic allow karein, ya likhkar poochhein.';
+        $('listenStatus').textContent = S('micDenied');
       } else if (ev.error === 'no-speech') {
-        $('listenStatus').textContent = 'Kuch sunai nahi diya — dobara mic dabakar bolein.';
+        $('listenStatus').textContent = S('noSpeech');
       } else {
-        $('listenStatus').textContent = 'Voice mein dikkat aayi (' + ev.error + ') — likhkar ya chip se poochhein.';
+        $('listenStatus').textContent = S('voiceError') + ' (' + ev.error + ')' + S('voiceErrorSuffix');
       }
     };
     recognition.onend = function () {
@@ -113,7 +159,7 @@
       setListening(true);
     } catch (err) {
       setListening(false);
-      $('listenStatus').textContent = 'Mic start nahi hua — likhkar ya chip se poochhein.';
+      $('listenStatus').textContent = S('micStartFail');
     }
   }
   function stopListening() {
@@ -140,7 +186,7 @@
     }
     $('adviceFertilizer').textContent = result.fertilizer || '—';
     if (result.risk) {
-      $('adviceRisk').textContent = result.risk.level + ' khatra';
+      $('adviceRisk').textContent = result.risk.level + S('riskSuffix');
       $('adviceRiskDetail').textContent = result.risk.detail;
     } else {
       $('adviceRisk').textContent = '—';
@@ -163,6 +209,8 @@
 
   function runAdvice(questionText, parsed) {
     var input = { crop: parsed.crop, symptoms: parsed.symptoms, moisture: moisture, temperature: temperature, humidity: humidity };
+    lastInput = input;
+    lastQuestion = questionText;
     var apiUrl = window.BOLOFASAL_API_URL || null;
     if (apiUrl) {
       fetch(apiUrl, {
@@ -171,9 +219,9 @@
         body: JSON.stringify(input)
       }).then(function (res) { return res.json(); })
         .then(function (data) { finishAdvice(questionText, data); })
-        .catch(function () { finishAdvice(questionText, E.advise(input)); }); // fall back to local engine
+        .catch(function () { finishAdvice(questionText, E.advise(input, lang)); }); // fall back to local engine
     } else {
-      finishAdvice(questionText, E.advise(input));
+      finishAdvice(questionText, E.advise(input, lang));
     }
   }
 
@@ -189,13 +237,35 @@
   }
 
   // ------------------------------------------------------------ chips
+  // Chip labels follow the language: crop chips show the Hinglish roman
+  // name in 'hi' and the English name in 'en'; symptom chips show roman
+  // in 'hi' and the English label in 'en'. The emoji is kept from the
+  // button's data-emoji attribute so switching never drops it.
+  function chipName(btn) {
+    var emoji = btn.getAttribute('data-emoji') || '';
+    var id = btn.getAttribute('data-crop');
+    if (id) {
+      for (var i = 0; i < E.CROPS.length; i++) {
+        if (E.CROPS[i].id === id) return emoji + ' ' + (lang === 'en' ? E.CROPS[i].en : E.CROPS[i].roman);
+      }
+      return emoji + ' ' + id;
+    }
+    var sid = btn.getAttribute('data-symptom');
+    for (var j = 0; j < E.SYMPTOMS.length; j++) {
+      if (E.SYMPTOMS[j].id === sid) return emoji + ' ' + (lang === 'en' ? E.SYMPTOMS[j].label : E.SYMPTOMS[j].roman);
+    }
+    return emoji + ' ' + sid;
+  }
+
   function syncChips() {
     var cropBtns = document.querySelectorAll('#cropChips .chip');
     for (var i = 0; i < cropBtns.length; i++) {
+      cropBtns[i].textContent = chipName(cropBtns[i]);
       cropBtns[i].classList.toggle('selected', cropBtns[i].getAttribute('data-crop') === selectedCrop);
     }
     var symBtns = document.querySelectorAll('#symptomChips .chip');
     for (var j = 0; j < symBtns.length; j++) {
+      symBtns[j].textContent = chipName(symBtns[j]);
       symBtns[j].classList.toggle('selected', selectedSymptoms.indexOf(symBtns[j].getAttribute('data-symptom')) !== -1);
     }
   }
@@ -215,18 +285,22 @@
 
   function askFromChips() {
     if (!selectedCrop && selectedSymptoms.length === 0) {
-      $('listenStatus').textContent = 'Pehle fasal ya samasya chunein — phir salah lein.';
+      $('listenStatus').textContent = S('pickFirst');
       return;
     }
     var cropLabel = selectedCrop ? (function () {
-      for (var i = 0; i < E.CROPS.length; i++) if (E.CROPS[i].id === selectedCrop) return E.CROPS[i].label;
+      for (var i = 0; i < E.CROPS.length; i++) {
+        if (E.CROPS[i].id === selectedCrop) return lang === 'en' ? E.CROPS[i].en : E.CROPS[i].roman;
+      }
       return selectedCrop;
-    })() : 'Fasal';
+    })() : S('questionFallbackCrop');
     var symLabels = selectedSymptoms.map(function (s) {
-      for (var i = 0; i < E.SYMPTOMS.length; i++) if (E.SYMPTOMS[i].id === s) return E.SYMPTOMS[i].hi;
+      for (var i = 0; i < E.SYMPTOMS.length; i++) {
+        if (E.SYMPTOMS[i].id === s) return lang === 'en' ? E.SYMPTOMS[i].label : E.SYMPTOMS[i].roman;
+      }
       return s;
     }).join(', ');
-    var question = 'Meri ' + cropLabel + ' ki fasal mein ' + (symLabels || 'samasya') + ' hai.';
+    var question = S('questionPrefix') + cropLabel + S('questionCropSuffix') + (symLabels || S('questionFallbackSymptom')) + S('questionSymptomsSuffix');
     showTranscript(question);
     runAdvice(question, { crop: selectedCrop, symptoms: selectedSymptoms.slice() });
   }
@@ -240,11 +314,11 @@
     $('tempValue').textContent = temperature;
     $('humidityValue').textContent = humidity;
     $('humidityMeter').style.width = Math.min(100, Math.max(0, humidity)) + '%';
-    $('sensorUpdated').textContent = 'Updated: ' + timeAgo(lastSensorUpdate);
+    $('sensorUpdated').textContent = S('updatedPrefix') + timeAgo(lastSensorUpdate);
   }
 
   function tickSensor() {
-    if (moistureManual) { $('sensorUpdated').textContent = 'Updated: ' + timeAgo(lastSensorUpdate); return; }
+    if (moistureManual) { $('sensorUpdated').textContent = S('updatedPrefix') + timeAgo(lastSensorUpdate); return; }
     // small random drift, clamped by the engine
     var step = (Math.random() * 4 - 2);
     moisture = E.demoMoistureTick(moisture, step);
@@ -256,12 +330,13 @@
 
   // ------------------------------------------------------------ wire up
   document.addEventListener('DOMContentLoaded', function () {
+    $('langBtn').addEventListener('click', toggleLang);
     $('micBtn').addEventListener('click', startListening);
     $('replayBtn').addEventListener('click', function () { if (lastReply) speak(lastReply); });
     $('stopBtn').addEventListener('click', stopSpeaking);
     $('textBtn').addEventListener('click', function () {
       var t = $('textInput').value.trim();
-      if (!t) { $('listenStatus').textContent = 'Pehle apni samasya likhein.'; return; }
+      if (!t) { $('listenStatus').textContent = S('emptyText'); return; }
       showTranscript(t);
       handleTranscript(t);
     });
@@ -285,10 +360,11 @@
     });
 
     if (!speechSupported()) {
-      $('micHint').textContent = 'Is browser mein voice input nahi hai — neeche likhkar ya chip dabakar poochhein. (Chrome mein mic kaam karega.)';
+      $('micHint').textContent = S('micHintNoVoice');
     }
+    applyLang();
     renderSensor();
     sensorTimer = setInterval(tickSensor, 5000);
-    setInterval(function () { $('sensorUpdated').textContent = 'Updated: ' + timeAgo(lastSensorUpdate); }, 10000);
+    setInterval(function () { $('sensorUpdated').textContent = S('updatedPrefix') + timeAgo(lastSensorUpdate); }, 10000);
   });
 })();

@@ -197,4 +197,47 @@ test('demo humidity tick stays in 45–80%', function () {
   }
 });
 
+// ------------------------------------------- v2.2: English language
+test('English advice: full reply in English, no Hindi words', function () {
+  var r = E.advise({ crop: 'gehun', symptoms: ['yellowLeaves', 'drySoil'], moisture: 20 }, 'en');
+  eq(r.understood, true, 'understood');
+  eq(r.irrigation.decision, 'Irrigate now', 'irrigation');
+  contains(r.reply, 'Wheat', 'reply names the crop in English');
+  contains(r.reply, 'Soil moisture is 20 percent', 'reply states moisture in English');
+  contains(r.fertilizer, 'urea', 'fertilizer mentions urea');
+  if (r.reply.indexOf('Gehun') !== -1 || r.reply.indexOf('nami') !== -1) {
+    throw new Error('English reply leaked Hindi: "' + r.reply + '"');
+  }
+});
+
+test('English irrigation detail is in English', function () {
+  var d = E.irrigationDecision('tamatar', 30, 'en');
+  eq(d.decision, 'Irrigate soon', 'decision');
+  contains(d.detail, 'Moisture is 30%', 'detail in English');
+});
+
+test('English not-understood reply apologises in English', function () {
+  var r = E.advise({ crop: null, symptoms: [], moisture: 28 }, 'en');
+  eq(r.understood, false, 'understood');
+  contains(r.reply, 'Sorry', 'reply apologises in English');
+});
+
+test('English high-risk next step is in English', function () {
+  var r = E.advise({ crop: 'tamatar', symptoms: ['spots', 'wilting'], moisture: 30 }, 'en');
+  eq(r.risk.level, 'High', 'risk');
+  contains(r.nextStep, 'agriculture centre', 'next step in English');
+});
+
+test('no language argument keeps the previous Hindi behaviour', function () {
+  var r = E.advise({ crop: 'gehun', symptoms: ['yellowLeaves'], moisture: 20 });
+  contains(r.reply, 'Gehun', 'reply stays Hindi by default');
+  contains(r.fertilizer, 'urea', 'fertilizer still mentions urea');
+});
+
+test('English reply stays short (under 90 words)', function () {
+  var r = E.advise({ crop: 'tamatar', symptoms: ['leafCurl', 'whitePowder', 'fruitRot'], moisture: 25, humidity: 80 }, 'en');
+  var words = r.reply.split(/\s+/).filter(Boolean).length;
+  if (words >= 90) throw new Error('reply too long: ' + words + ' words');
+});
+
 console.log(passed + ' engine tests passed');

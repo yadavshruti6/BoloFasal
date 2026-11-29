@@ -104,13 +104,17 @@ and in Node (`require('./engine.js')`), so the same code is tested and shipped.
 | --- | --- |
 | `index.html` | Hindi-first, phone-first UI: mic hero, chips, sensor, advice, history |
 | `styles.css` | Warm, high-contrast, phone-first styles |
-| `engine.js` | Advisory engine: retrained ML irrigation (wheat/rice) + rules (rest) + Hindi/Hinglish/English parsing |
+| `engine.js` | Advisory engine: retrained ML irrigation (wheat/rice) + rules (rest) + Hindi/Hinglish/English parsing; advice in Hindi (default) or English |
+| `lang.js` | Hindi + English UI strings; language toggle (top right), saved in localStorage; speech recognition/synthesis switch locale (hi-IN / en-IN) |
 | `app.js` | Mic, speech synthesis, chips, sensor feed, advice rendering |
-| `tests/engine.test.js` | 28 engine tests, no dependencies |
+| `tests/engine.test.js` | 34 engine tests, no dependencies (28 original + 6 English-language tests) |
 
 ## Version history
 
-- **2.1.0-demo** — Real ML: irrigation for wheat and rice from a decision
+- **2.2.0-demo** — Multilingual: full Hindi (Hinglish) + English toggle — every
+  UI string, chip label and spoken advice translates, and voice
+  recognition/synthesis switch locale too; choice persists in localStorage;
+  34 tests (6 new English tests, all 28 original tests unchanged).
   tree retrained on the AgriSense-AI dataset (85.2% holdout accuracy,
   plain-JS export, no `.pkl`); temperature sensor card wired in; other
   crops fall back to rules; 28 tests.
